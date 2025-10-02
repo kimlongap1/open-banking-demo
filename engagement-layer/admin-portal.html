@@ -1,0 +1,857 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Open Banking - Internal Admin Portal</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif; background: #f5f5f5; }
+        .header { background: #1a1a1a; color: white; padding: 1rem 2rem; display: flex; justify-content: space-between; align-items: center; }
+        .logo { font-size: 1.5rem; font-weight: bold; }
+        .nav { display: flex; gap: 2rem; }
+        .nav a { color: white; text-decoration: none; padding: 0.5rem 1rem; border-radius: 4px; transition: background 0.2s; }
+        .nav a:hover, .nav a.active { background: #333; }
+        .container { max-width: 1200px; margin: 2rem auto; padding: 0 2rem; }
+        .card { background: white; border-radius: 8px; padding: 2rem; margin-bottom: 2rem; box-shadow: 0 2px 4px rgba(0,0,0,0.1); }
+        .card h2 { margin-bottom: 1rem; color: #333; }
+        .form-group { margin-bottom: 1rem; }
+        .form-group label { display: block; margin-bottom: 0.5rem; font-weight: 500; }
+        .form-group input, .form-group textarea, .form-group select { width: 100%; padding: 0.75rem; border: 1px solid #ddd; border-radius: 4px; font-size: 1rem; }
+        .btn { background: #007bff; color: white; padding: 0.75rem 1.5rem; border: none; border-radius: 4px; cursor: pointer; font-size: 1rem; transition: background 0.2s; }
+        .btn:hover { background: #0056b3; }
+        .btn-danger { background: #dc3545; }
+        .btn-danger:hover { background: #c82333; }
+        .btn-success { background: #28a745; }
+        .btn-success:hover { background: #218838; }
+        .table { width: 100%; border-collapse: collapse; margin-top: 1rem; }
+        .table th, .table td { padding: 0.75rem; text-align: left; border-bottom: 1px solid #ddd; }
+        .table th { background: #f8f9fa; font-weight: 600; }
+        .status { padding: 0.25rem 0.5rem; border-radius: 4px; font-size: 0.875rem; font-weight: 500; }
+        .status.published { background: #d4edda; color: #155724; }
+        .status.draft { background: #fff3cd; color: #856404; }
+        .status.deprecated { background: #f8d7da; color: #721c24; }
+        .tabs { display: flex; border-bottom: 1px solid #ddd; margin-bottom: 2rem; }
+        .tab { padding: 1rem 2rem; cursor: pointer; border-bottom: 2px solid transparent; }
+        .tab.active { border-bottom-color: #007bff; color: #007bff; }
+        .tab-content { display: none; }
+        .tab-content.active { display: block; }
+        .alert { padding: 1rem; border-radius: 4px; margin-bottom: 1rem; }
+        .alert-success { background: #d4edda; color: #155724; border: 1px solid #c3e6cb; }
+        .alert-error { background: #f8d7da; color: #721c24; border: 1px solid #f5c6cb; }
+    </style>
+</head>
+<body>
+    <div class="header">
+        <div class="logo">🏦 Open Banking Admin Portal</div>
+        <div style="display: flex; align-items: center; gap: 2rem;">
+            <span id="login-status" style="color: #ffc107;">⚠️ Not logged in</span>
+            <button onclick="loginAdmin()" class="btn" style="padding: 0.5rem 1rem; font-size: 0.9rem;">Login</button>
+            <nav class="nav">
+                <a href="#apis" class="tab-link active">API Management</a>
+                <a href="#partners" class="tab-link">Partner Management</a>
+                <a href="#analytics" class="tab-link">Analytics</a>
+                <a href="#settings" class="tab-link">Settings</a>
+            </nav>
+        </div>
+    </div>
+
+    <div class="container">
+        <!-- API Management Tab -->
+        <div id="apis" class="tab-content active">
+            <div class="card">
+                <h2>API Lifecycle Management</h2>
+                <div class="tabs">
+                    <div class="tab active" onclick="showTab('api-list', this)">API List</div>
+                    <div class="tab" onclick="showTab('create-api', this)">Create API</div>
+                    <div class="tab" onclick="showTab('api-mapping', this)">API Mapping</div>
+                </div>
+
+                <!-- API List -->
+                <div id="api-list" class="tab-content active">
+                    <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 1rem;">
+                        <h3>API List</h3>
+                        <button onclick="loadApiList()" class="btn">🔄 Refresh APIs</button>
+                    </div>
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>API Name</th>
+                                <th>Version</th>
+                                <th>Status</th>
+                                <th>External Endpoint</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="api-list-body">
+                            <tr>
+                                <td colspan="6" style="text-align: center; padding: 2rem; color: #666;">
+                                    Click "Refresh APIs" to load the API list
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+
+                <!-- Create API -->
+                <div id="create-api" class="tab-content">
+                    <form id="create-api-form">
+                        <div class="form-group">
+                            <label>API Name</label>
+                            <input type="text" id="api-name" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Version</label>
+                            <input type="text" id="api-version" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Description</label>
+                            <textarea id="api-description" rows="3" required></textarea>
+                        </div>
+                        <!-- Internal Endpoint removed; use per-method Target URL instead -->
+                        <div class="form-group">
+                            <label>External Endpoint (required, base path)</label>
+                            <input type="text" id="external-endpoint" placeholder="/api/accounts" required>
+                        </div>
+                        <div class="card" style="margin-top:1rem;">
+                            <h3 style="margin-bottom:0.5rem;">Endpoints (Methods & Params)</h3>
+                            <div id="endpoints-list"></div>
+                            <button type="button" class="btn" style="margin-top:0.5rem;" onclick="addEndpointRow()">+ Add Endpoint</button>
+                        </div>
+                        <div class="form-group">
+                            <label>Security Method</label>
+                            <select id="security-method" required>
+                                <option value="jwt">JWT Bearer Token</option>
+                                <option value="api-key">API Key</option>
+                                <option value="oauth2">OAuth2</option>
+                            </select>
+                        </div>
+                        <button type="submit" class="btn">Create API</button>
+                    </form>
+                </div>
+
+                <!-- API Mapping -->
+                <div id="api-mapping" class="tab-content">
+                    <h3>Internal to External API Mapping</h3>
+                    <p>Manage dynamic routes used by the Engagement Layer Gateway.</p>
+                    <div style="display:flex; justify-content: space-between; align-items:center; margin-top:1rem;">
+                        <h4>Route Mappings</h4>
+                        <button class="btn" onclick="loadRoutes()">🔄 Refresh</button>
+                    </div>
+                    <table class="table">
+                        <thead>
+                            <tr>
+                                <th>API ID</th>
+                                <th>Method</th>
+                                <th>External Path</th>
+                                <th>Target URL</th>
+                                <th>Rate Limit (req/min)</th>
+                                <th>Actions</th>
+                            </tr>
+                        </thead>
+                        <tbody id="routes-body">
+                            <tr>
+                                <td colspan="6" style="text-align:center; color:#666; padding:1rem;">Click Refresh to load mappings</td>
+                            </tr>
+                        </tbody>
+                    </table>
+
+                    <h4 style="margin-top:2rem;">Create New Route</h4>
+                    <form id="create-route-form">
+                        <div class="form-group">
+                            <label>API ID</label>
+                            <input id="route-apiId" type="text" placeholder="accounts-api" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Method</label>
+                            <select id="route-method" required>
+                                <option>GET</option>
+                                <option>POST</option>
+                                <option>PUT</option>
+                                <option>DELETE</option>
+                                <option>PATCH</option>
+                            </select>
+                        </div>
+                        <div class="form-group">
+                            <label>External Path</label>
+                            <input id="route-external" type="text" placeholder="/api/accounts/:id/balances" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Target URL</label>
+                            <input id="route-target" type="text" placeholder="http://mock-core:9001/accounts/:id/balances" required>
+                        </div>
+                        <div class="form-group">
+                            <label>Rate Limit (req/min)</label>
+                            <input id="route-ratelimit" type="number" value="600" min="1" required>
+                        </div>
+                        <button type="submit" class="btn btn-success">Add Route</button>
+                    </form>
+                </div>
+            </div>
+        </div>
+
+        <!-- Partner Management Tab -->
+        <div id="partners" class="tab-content">
+            <div class="card">
+                <h2>Partner Management</h2>
+                <div style="display:flex; gap:2rem; align-items:flex-start;">
+                    <div style="flex:1;">
+                        <h3>Partners</h3>
+                        <div style="display:flex; justify-content:space-between; align-items:center;">
+                            <button class="btn" onclick="loadPartners()">🔄 Refresh</button>
+                            <button class="btn" onclick="showCreatePartner()">+ New Partner</button>
+                        </div>
+                        <table class="table" style="margin-top:0.5rem;">
+                            <thead><tr><th>Name</th><th>Client ID</th><th>Status</th><th>Actions</th></tr></thead>
+                            <tbody id="partner-list-body"><tr><td colspan="4" style="text-align:center;color:#666;">Loading...</td></tr></tbody>
+                        </table>
+                    </div>
+                    <div style="flex:1;">
+                        <h3>Access for: <span id="selected-partner-name">(select a partner)</span></h3>
+                        <div id="partner-access-panel" style="display:none;">
+                            <div style="display:flex; gap:0.5rem; align-items:center;">
+                                <select id="grant-api-select" style="flex:1;"></select>
+                                <input id="grant-version" type="text" placeholder="version" style="width:140px;" />
+                                <button class="btn" onclick="grantAccess()">Grant API</button>
+                            </div>
+                            <h4 style="margin-top:1rem;">Current Subscriptions</h4>
+                            <table class="table">
+                                <thead><tr><th>API</th><th>Version</th><th>Status</th><th>Actions</th></tr></thead>
+                                <tbody id="subs-body"><tr><td colspan="4" style="text-align:center;color:#666;">No data</td></tr></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Analytics Tab -->
+        <div id="analytics" class="tab-content">
+            <div class="card">
+                <h2>API Analytics & Monitoring</h2>
+                <div class="tabs">
+                    <div class="tab active" onclick="showTab('usage-stats')">Usage Statistics</div>
+                    <div class="tab" onclick="showTab('error-monitoring')">Error Monitoring</div>
+                    <div class="tab" onclick="showTab('performance')">Performance</div>
+                </div>
+
+                <div id="usage-stats" class="tab-content active">
+                    <h3>API Usage by Partner</h3>
+                    <div id="analytics-data">
+                        <p>Loading analytics data...</p>
+                    </div>
+                </div>
+
+                <div id="error-monitoring" class="tab-content">
+                    <h3>Error Monitoring</h3>
+                    <p>Monitor API errors and failures across all partners.</p>
+                </div>
+
+                <div id="performance" class="tab-content">
+                    <h3>Performance Metrics</h3>
+                    <p>Track API response times and throughput.</p>
+                </div>
+            </div>
+        </div>
+
+        <!-- Settings Tab -->
+        <div id="settings" class="tab-content">
+            <div class="card">
+                <h2>System Settings</h2>
+                <div class="form-group">
+                    <label>JWT Secret Key</label>
+                    <input type="password" id="jwt-secret" value="your-secret-key-change-in-production">
+                </div>
+                <div class="form-group">
+                    <label>Default Rate Limit (requests per minute)</label>
+                    <input type="number" id="default-rate-limit" value="100">
+                </div>
+                <div class="form-group">
+                    <label>API Gateway URL</label>
+                    <input type="text" id="gateway-url" value="http://localhost:3000">
+                </div>
+                <button class="btn" onclick="saveSettings()">Save Settings</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Tab switching
+        function showTab(tabId, el) {
+            // Ensure API Management section stays visible
+            // Always show the API Management section content wrapper
+            const section = document.getElementById('apis');
+            if (section) section.classList.add('active');
+
+            // Only toggle tab-content within the API Management section
+            (section || document).querySelectorAll('#apis .tab-content').forEach(content => {
+                content.classList.remove('active');
+            });
+            (section || document).querySelectorAll('#apis .tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+
+            // Activate the requested inner tab
+            const target = document.getElementById(tabId);
+            if (target) target.classList.add('active');
+            if (el) el.classList.add('active');
+
+            // Auto-load data for inner tabs
+            if (tabId === 'api-list') {
+                try { loadApiList(); } catch (_) {}
+            } else if (tabId === 'api-mapping') {
+                try { loadRoutes(); } catch (_) {}
+            }
+        }
+
+        // Tab link switching
+        document.querySelectorAll('.tab-link').forEach(link => {
+            link.addEventListener('click', function(e) {
+                e.preventDefault();
+                
+                // Hide all tab contents
+                document.querySelectorAll('.tab-content').forEach(content => {
+                    content.classList.remove('active');
+                });
+                
+                // Remove active class from all tab links
+                document.querySelectorAll('.tab-link').forEach(l => {
+                    l.classList.remove('active');
+                });
+                
+                // Show selected tab content
+                const targetId = this.getAttribute('href').substring(1);
+                const section = document.getElementById(targetId);
+                section.classList.add('active');
+                // If navigating to API Management, also ensure its default inner tab is visible
+                if (targetId === 'apis') {
+                    // activate default inner tab content and tab header
+                    const defaultContent = document.getElementById('api-list');
+                    if (defaultContent) defaultContent.classList.add('active');
+                    const firstTab = section.querySelector('.tab');
+                    if (firstTab) firstTab.classList.add('active');
+                    try { loadApiList(); } catch (_) {}
+                }
+                if (targetId === 'partners') {
+                    try { loadPartners(); } catch (_) {}
+                }
+                if (targetId === 'analytics') {
+                    try { loadAnalytics(); } catch (_) {}
+                }
+                
+                // Add active class to clicked link
+                this.classList.add('active');
+            });
+        });
+
+        // Load analytics data
+        async function loadAnalytics() {
+            try {
+                const response = await fetch('/admin/analytics');
+                const data = await response.json();
+                
+                const analyticsDiv = document.getElementById('analytics-data');
+                if (data.analytics && data.analytics.length > 0) {
+                    let html = '<table class="table"><thead><tr><th>Partner</th><th>API</th><th>Endpoint</th><th>Status</th><th>Response Time</th><th>Timestamp</th></tr></thead><tbody>';
+                    
+                    data.analytics.forEach(entry => {
+                        html += `<tr>
+                            <td>${entry.tpp_id}</td>
+                            <td>${entry.api_id}</td>
+                            <td>${entry.endpoint}</td>
+                            <td>${entry.status_code}</td>
+                            <td>${entry.response_time}ms</td>
+                            <td>${new Date(entry.timestamp).toLocaleString()}</td>
+                        </tr>`;
+                    });
+                    
+                    html += '</tbody></table>';
+                    analyticsDiv.innerHTML = html;
+                } else {
+                    analyticsDiv.innerHTML = '<p>No analytics data available.</p>';
+                }
+            } catch (error) {
+                document.getElementById('analytics-data').innerHTML = '<p>Error loading analytics data.</p>';
+            }
+        }
+
+        // Global admin token (persist across refresh)
+        let adminToken = localStorage.getItem('adminToken');
+
+        function setAdminLoggedInUI(isLoggedIn) {
+            const el = document.getElementById('login-status');
+            if (isLoggedIn) {
+                el.innerHTML = '✅ Logged in as Admin';
+                el.style.color = 'green';
+            } else {
+                el.innerHTML = '⚠️ Not logged in';
+                el.style.color = '#ffc107';
+            }
+        }
+
+        // Login function
+        async function loginAdmin() {
+            const username = prompt('Enter admin username:');
+            const password = prompt('Enter admin password:');
+            
+            if (!username || !password) return false;
+            
+            try {
+                const response = await fetch('/admin/login', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ username, password })
+                });
+                
+                if (response.ok) {
+                    const data = await response.json();
+                    adminToken = data.access_token;
+                    localStorage.setItem('adminToken', adminToken);
+                    setAdminLoggedInUI(true);
+                    return true;
+                } else {
+                    alert('Invalid credentials');
+                    return false;
+                }
+            } catch (error) {
+                alert('Login failed: ' + error.message);
+                return false;
+            }
+        }
+
+        // Create API form submission
+        document.getElementById('create-api-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            if (!adminToken) {
+                const loggedIn = await loginAdmin();
+                if (!loggedIn) return;
+            }
+            
+            const apiData = {
+                name: document.getElementById('api-name').value,
+                version: document.getElementById('api-version').value,
+                description: document.getElementById('api-description').value,
+                external_endpoint: document.getElementById('external-endpoint').value || undefined,
+                endpoints: collectEndpoints()
+            };
+            
+            try {
+                const response = await fetch('/admin/apis', {
+                    method: 'POST',
+                    headers: { 
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + adminToken
+                    },
+                    body: JSON.stringify(apiData)
+                });
+                
+                if (response.ok) {
+                    const newApi = await response.json();
+                    showAlert('API created successfully!', 'success');
+                    // Switch back to API List and refresh
+                    showTab('api-list', document.querySelector('.tab')); 
+                    loadApiList();
+                    document.getElementById('create-api-form').reset();
+                } else {
+                    const error = await response.json();
+                    showAlert('Error creating API: ' + error.error, 'error');
+                }
+            } catch (error) {
+                showAlert('Error creating API: ' + error.message, 'error');
+            }
+        });
+
+        // ----- Endpoints dynamic UI -----
+        function addEndpointRow() {
+            const wrap = document.getElementById('endpoints-list');
+            const row = document.createElement('div');
+            row.className = 'endpoint-row';
+            row.style.marginBottom = '0.5rem';
+            row.innerHTML = `
+                <div style="display:flex; gap:0.5rem; align-items:center;">
+                    <select class="ep-method">
+                        <option>GET</option>
+                        <option>POST</option>
+                        <option>PUT</option>
+                        <option>DELETE</option>
+                        <option>PATCH</option>
+                    </select>
+                    <input class="ep-target" type="text" placeholder="http://mock-core:9001/resource/:id" style="flex:1;">
+                    <input class="ep-ratelimit" type="number" value="600" style="width:120px;" title="Rate limit per minute">
+                    <button type="button" class="btn btn-danger" onclick="this.parentElement.parentElement.remove()">Remove</button>
+                </div>
+                <div class="form-group" style="margin-top:0.25rem;">
+                    <input class="ep-params" type="text" placeholder="Param descriptions as JSON, e.g. {\"id\": \"Account ID\"}">
+                </div>
+            `;
+            wrap.appendChild(row);
+        }
+
+        function collectEndpoints() {
+            const rows = Array.from(document.querySelectorAll('#endpoints-list .endpoint-row'));
+            const baseExternal = document.getElementById('external-endpoint').value.trim();
+            // Derive expected param names from the external endpoint (e.g., /api/items/:id -> ['id'])
+            const expectedParams = (baseExternal.match(/:([a-zA-Z0-9_]+)/g) || []).map(p => p.substring(1));
+            // Build list and validate param sets and target URLs
+            const list = rows.map(r => {
+                let paramDescriptions = {};
+                try { paramDescriptions = JSON.parse(r.querySelector('.ep-params').value || '{}'); } catch (_) {}
+                return {
+                    method: r.querySelector('.ep-method').value,
+                    externalPath: baseExternal,
+                    targetUrl: r.querySelector('.ep-target').value,
+                    rateLimitPerMin: parseInt(r.querySelector('.ep-ratelimit').value || '600', 10),
+                    paramDescriptions
+                };
+            }).filter(e => e.externalPath && e.targetUrl);
+
+            // Validate identical param set across all methods and consistency with external endpoint
+            const paramKeySets = list.map(e => Object.keys(e.paramDescriptions || {}).sort().join(','));
+            const uniqueSets = Array.from(new Set(paramKeySets));
+            if (uniqueSets.length > 1) {
+                showAlert('All methods must define the same parameter set/descriptions.', 'error');
+                throw new Error('param-set-mismatch');
+            }
+            // Validate against expected params from external path
+            if (expectedParams.length > 0) {
+                const defined = Object.keys(list[0].paramDescriptions || {});
+                const missing = expectedParams.filter(p => !defined.includes(p));
+                const extra = defined.filter(p => !expectedParams.includes(p));
+                if (missing.length > 0 || extra.length > 0) {
+                    showAlert(`Param descriptions must match external endpoint params. Missing: ${missing.join(', ') || '-'} Extra: ${extra.join(', ') || '-'}`, 'error');
+                    throw new Error('param-set-mismatch-external');
+                }
+                // Ensure each target URL contains all placeholders
+                list.forEach(e => {
+                    const missingInTarget = expectedParams.filter(p => !e.targetUrl.includes(':' + p));
+                    if (missingInTarget.length > 0) {
+                        showAlert(`Target URL for ${e.method} must include placeholders :${missingInTarget.join(', :')}`, 'error');
+                        throw new Error('target-missing-placeholders');
+                    }
+                });
+            }
+
+            return list;
+        }
+
+        // Show alert function
+        function showAlert(message, type) {
+            const alertDiv = document.createElement('div');
+            alertDiv.className = `alert alert-${type}`;
+            alertDiv.textContent = message;
+            const container = document.querySelector('.container');
+            if (container.firstChild) {
+                container.prepend(alertDiv);
+            } else {
+                container.appendChild(alertDiv);
+            }
+            setTimeout(() => { alertDiv.remove(); }, 5000);
+        }
+
+        // Add API to table function
+        function addApiToTable(api) {
+            const tbody = document.getElementById('api-list-body');
+            const row = document.createElement('tr');
+            row.innerHTML = `
+                <td>${api.name}</td>
+                <td>${api.version}</td>
+                <td><span class="status ${api.status}">${api.status.charAt(0).toUpperCase() + api.status.slice(1)}</span></td>
+                <td>${api.external_endpoint || '-'}</td>
+                <td>
+                    <button class="btn btn-success" onclick="publishApi('${api.id}', '${api.version}')">Publish</button>
+                    <button class="btn btn-danger" onclick="deprecateApi('${api.id}')">Deprecate</button>
+                </td>
+            `;
+            tbody.appendChild(row);
+        }
+
+        // Publish API function
+        async function publishApi(apiId, version) {
+            if (!adminToken) {
+                const loggedIn = await loginAdmin();
+                if (!loggedIn) return;
+            }
+            
+            try {
+                const response = await fetch(`/admin/apis/${apiId}/versions/${version}/publish`, {
+                    method: 'POST',
+                    headers: { 'Authorization': 'Bearer ' + adminToken }
+                });
+                
+                if (response.ok) {
+                    showAlert('API published successfully!', 'success');
+                    loadApiList();
+                } else {
+                    const error = await response.json();
+                    showAlert('Error publishing API: ' + error.error, 'error');
+                }
+            } catch (error) {
+                showAlert('Error publishing API: ' + error.message, 'error');
+            }
+        }
+
+        // Deprecate API function
+        async function deprecateApi(apiId) {
+            if (!adminToken) {
+                const loggedIn = await loginAdmin();
+                if (!loggedIn) return;
+            }
+            try {
+                const response = await fetch(`/admin/apis/${apiId}/deprecate`, {
+                    method: 'POST',
+                    headers: { 'Authorization': 'Bearer ' + adminToken }
+                });
+                if (response.ok) {
+                    showAlert('API deprecated successfully!', 'success');
+                    loadApiList();
+                } else {
+                    const error = await response.json();
+                    showAlert('Error deprecating API: ' + (error.error || response.status), 'error');
+                }
+            } catch (error) {
+                showAlert('Error deprecating API: ' + error.message, 'error');
+            }
+        }
+
+        // Load API list function
+        async function loadApiList() {
+            if (!adminToken) {
+                const loggedIn = await loginAdmin();
+                if (!loggedIn) return;
+            }
+            
+            try {
+                const response = await fetch('/admin/apis', {
+                    headers: { 'Authorization': 'Bearer ' + adminToken }
+                });
+                
+                if (response.ok) {
+                    const apis = await response.json();
+                    const tbody = document.getElementById('api-list-body');
+                    tbody.innerHTML = '';
+                    
+                    apis.forEach(api => {
+                        addApiToTable(api);
+                    });
+                }
+            } catch (error) {
+                console.error('Error loading API list:', error);
+            }
+        }
+
+        // Load analytics when analytics tab is clicked
+        document.querySelector('a[href="#analytics"]').addEventListener('click', loadAnalytics);
+
+        // Initialize
+        loadAnalytics();
+
+        // Restore admin token on load and verify it
+        (async function initAuth() {
+            if (!adminToken) { setAdminLoggedInUI(false); return; }
+            try {
+                const resp = await fetch('/admin/apis', { headers: { 'Authorization': 'Bearer ' + adminToken } });
+                if (resp.status === 200) {
+                    setAdminLoggedInUI(true);
+                    try { loadApiList(); } catch (_) {}
+                } else {
+                    localStorage.removeItem('adminToken');
+                    adminToken = null;
+                    setAdminLoggedInUI(false);
+                }
+            } catch (e) {
+                setAdminLoggedInUI(false);
+            }
+        })();
+
+        // ----- Partner Management UI -----
+        async function loadPartners() {
+            try {
+                await ensureAdmin();
+                const res = await fetch('/admin/partners', { headers: { 'Authorization': 'Bearer ' + adminToken } });
+                const partners = await res.json();
+                const tbody = document.getElementById('partner-list-body');
+                tbody.innerHTML = '';
+                partners.forEach(p => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `<td>${p.name}</td><td>${p.client_id}</td><td>${p.status}</td>
+                    <td><button class="btn" onclick="selectPartner('${p.client_id}','${p.name.replace(/"/g,'')}')">Manage Access</button></td>`;
+                    tbody.appendChild(tr);
+                });
+            } catch (e) {
+                showAlert('Failed to load partners', 'error');
+            }
+        }
+
+        function showCreatePartner() {
+            const name = prompt('Partner name?');
+            const id = prompt('Client ID?');
+            const secret = prompt('Client Secret?');
+            if (!name || !id || !secret) return;
+            createPartner(name, id, secret);
+        }
+
+        async function createPartner(name, client_id, client_secret) {
+            try {
+                await ensureAdmin();
+                const res = await fetch('/admin/partners', {
+                    method: 'POST', headers: { 'Authorization': 'Bearer ' + adminToken, 'Content-Type':'application/json' },
+                    body: JSON.stringify({ name, client_id, client_secret })
+                });
+                if (res.ok) { showAlert('Partner created', 'success'); loadPartners(); }
+                else { const err = await res.json(); showAlert('Create partner failed: ' + (err.error||res.status), 'error'); }
+            } catch (e) { showAlert('Create partner failed: ' + e.message, 'error'); }
+        }
+
+        let selectedPartnerId = null;
+        async function selectPartner(client_id, name) {
+            selectedPartnerId = client_id;
+            document.getElementById('selected-partner-name').innerText = name + ' (' + client_id + ')';
+            document.getElementById('partner-access-panel').style.display = 'block';
+            await loadApisIntoGrantSelect();
+            await loadPartnerSubs();
+        }
+
+        async function loadApisIntoGrantSelect() {
+            await ensureAdmin();
+            const res = await fetch('/admin/apis', { headers: { 'Authorization': 'Bearer ' + adminToken } });
+            const apis = await res.json();
+            const sel = document.getElementById('grant-api-select');
+            sel.innerHTML = '';
+            apis.forEach(a => {
+                const opt = document.createElement('option');
+                opt.value = a.id; opt.textContent = `${a.name} (${a.version})`;
+                sel.appendChild(opt);
+            });
+        }
+
+        async function loadPartnerSubs() {
+            await ensureAdmin();
+            const res = await fetch(`/admin/partners/${encodeURIComponent(selectedPartnerId)}/subscriptions`, {
+                headers: { 'Authorization': 'Bearer ' + adminToken }
+            });
+            const subs = await res.json();
+            const tbody = document.getElementById('subs-body');
+            tbody.innerHTML = '';
+            if (!subs.length) { tbody.innerHTML = '<tr><td colspan="4" style="text-align:center;color:#666;">No subscriptions</td></tr>'; return; }
+            subs.forEach(s => {
+                const tr = document.createElement('tr');
+                tr.innerHTML = `<td>${s.api_id}</td><td>${s.version}</td><td>${s.status}</td>
+                <td><button class=\"btn btn-danger\" onclick=\"revokeAccess('${s.id}')\">Revoke</button></td>`;
+                tbody.appendChild(tr);
+            });
+        }
+
+        async function grantAccess() {
+            await ensureAdmin();
+            const api_id = document.getElementById('grant-api-select').value;
+            const version = document.getElementById('grant-version').value || '1.0.0';
+            const res = await fetch(`/admin/partners/${encodeURIComponent(selectedPartnerId)}/subscriptions`, {
+                method: 'POST', headers: { 'Authorization': 'Bearer ' + adminToken, 'Content-Type':'application/json' },
+                body: JSON.stringify({ api_id, version })
+            });
+            if (res.ok) { showAlert('Access granted', 'success'); loadPartnerSubs(); }
+            else { const err = await res.json(); showAlert('Grant failed: ' + (err.error||res.status), 'error'); }
+        }
+
+        async function revokeAccess(subId) {
+            await ensureAdmin();
+            const res = await fetch(`/admin/partners/${encodeURIComponent(selectedPartnerId)}/subscriptions/${encodeURIComponent(subId)}`, {
+                method: 'DELETE', headers: { 'Authorization': 'Bearer ' + adminToken }
+            });
+            if (res.ok) { showAlert('Access revoked', 'success'); loadPartnerSubs(); }
+            else { const err = await res.json(); showAlert('Revoke failed: ' + (err.error||res.status), 'error'); }
+        }
+
+        // ----- Routes UI wiring -----
+        async function ensureAdmin() {
+            if (!adminToken) {
+                const ok = await loginAdmin();
+                if (!ok) throw new Error('Admin login required');
+            }
+        }
+
+        async function loadRoutes() {
+            try {
+                await ensureAdmin();
+                const res = await fetch('/admin/routes', { headers: { 'Authorization': 'Bearer ' + adminToken }});
+                const routes = await res.json();
+                const tbody = document.getElementById('routes-body');
+                tbody.innerHTML = '';
+                if (!routes || routes.length === 0) {
+                    tbody.innerHTML = '<tr><td colspan="6" style="text-align:center; color:#666; padding:1rem;">No routes configured</td></tr>';
+                    return;
+                }
+                routes.forEach(r => {
+                    const tr = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td>${r.apiId}</td>
+                        <td>${r.method}</td>
+                        <td>${r.externalPath}</td>
+                        <td>${r.targetUrl}</td>
+                        <td>${r.rateLimitPerMin}</td>
+                        <td><button class="btn btn-danger" onclick="deleteRoute('${r.id}')">Delete</button></td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+            } catch (e) {
+                console.error('Failed to load routes', e);
+                showAlert('Failed to load routes', 'error');
+            }
+        }
+
+        async function deleteRoute(id) {
+            try {
+                await ensureAdmin();
+                const ok = confirm('Delete this route?');
+                if (!ok) return;
+                const res = await fetch('/admin/routes/' + encodeURIComponent(id), {
+                    method: 'DELETE',
+                    headers: { 'Authorization': 'Bearer ' + adminToken }
+                });
+                if (res.ok) {
+                    showAlert('Route deleted', 'success');
+                    loadRoutes();
+                } else {
+                    const err = await res.json().catch(() => ({}));
+                    showAlert('Delete failed: ' + (err.error || res.status), 'error');
+                }
+            } catch (e) {
+                showAlert('Delete failed: ' + e.message, 'error');
+            }
+        }
+
+        document.getElementById('create-route-form').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            try {
+                await ensureAdmin();
+                const payload = {
+                    apiId: document.getElementById('route-apiId').value.trim(),
+                    method: document.getElementById('route-method').value.trim(),
+                    externalPath: document.getElementById('route-external').value.trim(),
+                    targetUrl: document.getElementById('route-target').value.trim(),
+                    rateLimitPerMin: parseInt(document.getElementById('route-ratelimit').value, 10)
+                };
+                const res = await fetch('/admin/routes', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                        'Authorization': 'Bearer ' + adminToken
+                    },
+                    body: JSON.stringify(payload)
+                });
+                if (res.ok) {
+                    showAlert('Route created', 'success');
+                    document.getElementById('create-route-form').reset();
+                    loadRoutes();
+                } else {
+                    const err = await res.json().catch(() => ({}));
+                    showAlert('Create failed: ' + (err.error || res.status), 'error');
+                }
+            } catch (e) {
+                showAlert('Create failed: ' + e.message, 'error');
+            }
+        });
+    </script>
+</body>
+</html>

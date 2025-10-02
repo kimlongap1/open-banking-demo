@@ -1,0 +1,334 @@
+openapi: 3.0.0
+info:
+  title: Open Banking Engagement Layer API
+  version: 1.0.0
+  description: |
+    Complete Open Banking Engagement Layer with API Gateway, Developer Portal, and Lifecycle Management capabilities.
+    
+    This API provides:
+    - OAuth2 authentication for TPPs
+    - API discovery and subscription management
+    - API lifecycle management (create, publish, deprecate)
+    - Analytics and monitoring
+    - Interactive API documentation
+
+servers:
+  - url: http://localhost:3000
+    description: Development server
+
+security:
+  - BearerAuth: []
+
+paths:
+  # Authentication
+  /oauth/token:
+    post:
+      summary: Get OAuth2 access token
+      description: Authenticate TPP and get access token for API access
+      tags: [Authentication]
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [grant_type, client_id, client_secret]
+              properties:
+                grant_type:
+                  type: string
+                  enum: [client_credentials]
+                client_id:
+                  type: string
+                  description: TPP client identifier
+                client_secret:
+                  type: string
+                  description: TPP client secret
+      responses:
+        '200':
+          description: Token issued successfully
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  access_token:
+                    type: string
+                  token_type:
+                    type: string
+                    enum: [Bearer]
+                  expires_in:
+                    type: integer
+                  scope:
+                    type: string
+        '401':
+          description: Invalid client credentials
+
+  # Developer Portal
+  /portal/apis:
+    get:
+      summary: List available APIs
+      description: Get list of published APIs available for subscription
+      tags: [Developer Portal]
+      security: []
+      responses:
+        '200':
+          description: List of available APIs
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  apis:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/API'
+
+  /portal/apis/{apiId}:
+    get:
+      summary: Get API documentation
+      description: Get detailed API documentation and OpenAPI specification
+      tags: [Developer Portal]
+      security: []
+      parameters:
+        - name: apiId
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: API documentation
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/APIDetails'
+        '404':
+          description: API not found
+
+  /portal/subscriptions:
+    get:
+      summary: Get TPP subscriptions
+      description: Get list of APIs subscribed by the authenticated TPP
+      tags: [Developer Portal]
+      responses:
+        '200':
+          description: List of subscriptions
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  subscriptions:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Subscription'
+    post:
+      summary: Subscribe to API
+      description: Subscribe to a specific API version
+      tags: [Developer Portal]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [api_id, version]
+              properties:
+                api_id:
+                  type: string
+                version:
+                  type: string
+      responses:
+        '201':
+          description: Subscription created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Subscription'
+        '404':
+          description: API version not found
+        '409':
+          description: Already subscribed
+
+
+  # API Gateway
+  /api/accounts:
+    get:
+      summary: List accounts
+      description: Get list of accounts for the authenticated TPP
+      tags: [API Gateway]
+      responses:
+        '200':
+          description: List of accounts
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/Account'
+        '403':
+          description: No active subscription to accounts API
+
+  /api/accounts/{id}/balances:
+    get:
+      summary: Get account balances
+      description: Get balance information for a specific account
+      tags: [API Gateway]
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: string
+      responses:
+        '200':
+          description: Account balance information
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AccountBalance'
+        '403':
+          description: No active subscription to accounts API
+        '404':
+          description: Account not found
+
+
+  /health:
+    get:
+      summary: Health check
+      description: Check the health status of the engagement layer
+      tags: [System]
+      security: []
+      responses:
+        '200':
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Health'
+
+components:
+  securitySchemes:
+    BearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  schemas:
+    API:
+      type: object
+      properties:
+        id:
+          type: string
+        name:
+          type: string
+        version:
+          type: string
+        description:
+          type: string
+        status:
+          type: string
+          enum: [draft, published, deprecated]
+        published_at:
+          type: string
+          format: date-time
+
+    APIDetails:
+      allOf:
+        - $ref: '#/components/schemas/API'
+        - type: object
+          properties:
+            openapi_spec:
+              type: object
+            created_at:
+              type: string
+              format: date-time
+            updated_at:
+              type: string
+              format: date-time
+
+    Subscription:
+      type: object
+      properties:
+        id:
+          type: string
+        api_id:
+          type: string
+        version:
+          type: string
+        status:
+          type: string
+          enum: [active, inactive]
+        created_at:
+          type: string
+          format: date-time
+
+    Account:
+      type: object
+      properties:
+        id:
+          type: string
+        type:
+          type: string
+          enum: [checking, savings, credit]
+        balance:
+          type: number
+          format: float
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+
+    AccountBalance:
+      type: object
+      properties:
+        id:
+          type: string
+        balance:
+          type: number
+          format: float
+        currency:
+          type: string
+          pattern: '^[A-Z]{3}$'
+
+    Analytics:
+      type: object
+      properties:
+        id:
+          type: string
+        tpp_id:
+          type: string
+        api_id:
+          type: string
+        endpoint:
+          type: string
+        method:
+          type: string
+        status_code:
+          type: integer
+        response_time:
+          type: integer
+        timestamp:
+          type: string
+          format: date-time
+
+    Health:
+      type: object
+      properties:
+        status:
+          type: string
+          enum: [OK, ERROR]
+        timestamp:
+          type: string
+          format: date-time
+        services:
+          type: object
+          properties:
+            database:
+              type: string
+            api_gateway:
+              type: string
+            developer_portal:
+              type: string
+            lifecycle_management:
+              type: string

@@ -1,0 +1,50 @@
+services:
+  # Mock Core Banking System
+  mock-core:
+    build: ./mock-core
+    container_name: open-banking-mock-core
+    ports:
+      - "9001:9001"
+    environment:
+      - NODE_ENV=production
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9001/accounts"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - open-banking-network
+    restart: unless-stopped
+
+  # Engagement Layer (API Gateway + Developer Portal + Admin Portal)
+  engagement-layer:
+    build: ./engagement-layer
+    container_name: open-banking-engagement-layer
+    ports:
+      - "3000:3000"
+    environment:
+      - NODE_ENV=production
+      - PORT=3000
+    depends_on:
+      mock-core:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:3000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+    networks:
+      - open-banking-network
+    restart: unless-stopped
+
+networks:
+  open-banking-network:
+    driver: bridge
+    name: open-banking-network
+
+# volumes:
+#   # Future: Add persistent volumes for data if needed
+#   engagement-data:
+#     driver: local

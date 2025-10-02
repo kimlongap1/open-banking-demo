@@ -1,0 +1,71 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Open Banking - Developer Portal</title>
+  <style>
+    body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;background:#fafafa;margin:0}
+    .header{background:#1a1a1a;color:#fff;padding:1rem 2rem;display:flex;justify-content:space-between;align-items:center}
+    .container{max-width:1100px;margin:2rem auto;padding:0 1.5rem}
+    .card{background:#fff;border-radius:8px;box-shadow:0 2px 4px rgba(0,0,0,.08);padding:1.5rem;margin-bottom:1rem}
+    .api{display:flex;justify-content:space-between;align-items:center;border-bottom:1px solid #eee;padding:.75rem 0}
+    .api:last-child{border-bottom:none}
+    .badge{padding:.25rem .5rem;border-radius:4px;font-size:.8rem}
+    .published{background:#d4edda;color:#155724}
+    .draft{background:#fff3cd;color:#856404}
+    .deprecated{background:#f8d7da;color:#721c24}
+    .muted{color:#666;font-size:.9rem}
+  </style>
+  <script>
+  let devToken=localStorage.getItem('devToken');
+  async function loginDev(){
+    const client_id=prompt('Enter partner client_id (e.g., tpp-dev)');
+    const client_secret=prompt('Enter client_secret');
+    if(!client_id||!client_secret) return false;
+    const r=await fetch('/oauth/token',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({client_id,client_secret,grant_type:'client_credentials'})});
+    if(!r.ok){alert('Login failed');return false;}
+    const j=await r.json();
+    devToken=j.access_token;localStorage.setItem('devToken',devToken);return true;
+  }
+  async function loadAPIs(){
+    const wrap=document.getElementById('list');
+    wrap.innerHTML='<div class="muted">Loading...</div>';
+    try{
+      if(!devToken){const ok=await loginDev(); if(!ok){wrap.innerHTML='<div class="muted">Not logged in.</div>'; return;}}
+      const r=await fetch('/portal/apis',{headers:{'Authorization':'Bearer '+devToken}});
+      const j=await r.json();
+      const apis=j.apis||[];
+      if(apis.length===0){wrap.innerHTML='<div class="muted">No APIs available.</div>';return}
+      wrap.innerHTML='';
+      apis.forEach(a=>{
+        const div=document.createElement('div');
+        div.className='api';
+        const docsUrl = `/docs?apiId=${encodeURIComponent(a.id)}`;
+        div.innerHTML=`
+          <div>
+            <div style="font-weight:600">${a.name} <span class="badge ${a.status}">${a.status}</span></div>
+            <div class="muted">v${a.version} • ${a.description||''}</div>
+            <div class="muted">External: ${a.external_endpoint||'-'} • Internal: ${a.internal_endpoint||'-'}</div>
+          </div>
+          <a href="${docsUrl}" style="text-decoration:none">Docs →</a>
+        `;
+        wrap.appendChild(div);
+      })
+    }catch(e){wrap.innerHTML='<div class="muted">Failed to load APIs.</div>'}
+  }
+  window.addEventListener('load',loadAPIs)
+  </script>
+</head>
+<body>
+  <div class="header"><div>🧩 Developer Portal</div><div><a href="/docs" style="color:#fff;margin-right:1rem;">Open API Docs</a><a href="#" onclick="localStorage.removeItem('devToken');devToken=null;loadAPIs();" style="color:#fff">Logout</a></div></div>
+  <div class="container">
+    <div class="card">
+      <h2 style="margin:0 0 1rem 0">Available APIs</h2>
+      <div id="list"></div>
+    </div>
+  </div>
+</body>
+</html>
+
+
